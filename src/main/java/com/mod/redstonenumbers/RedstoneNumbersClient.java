@@ -38,7 +38,11 @@ public class RedstoneNumbersClient implements ClientModInitializer {
             return;
         }
 
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.getEntityRenderDispatcher().camera;
+        if (camera == null) {
+            return;
+        }
+
         Vec3 camPos = camera.position();
         Quaternionf camRot = new Quaternionf(camera.rotation()).conjugate();
 
