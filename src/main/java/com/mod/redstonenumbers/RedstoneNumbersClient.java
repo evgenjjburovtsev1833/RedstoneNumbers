@@ -1,31 +1,35 @@
 package com.mod.redstonenumbers;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector4f;
 
 public class RedstoneNumbersClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(this::renderRedstonePower);
+        HudElementRegistry.addLast(
+                Identifier.fromNamespaceAndPath("redstonenumbers", "power_overlay"),
+                this::renderHudOverlay
+        );
     }
 
-    private void renderRedstonePower(WorldRenderContext context) {
+    private void renderHudOverlay(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         Player player = client.player;
         Level level = client.level;
@@ -34,14 +38,19 @@ public class RedstoneNumbersClient implements ClientModInitializer {
             return;
         }
 
-        Camera camera = context.camera();
-        Vec3 camPos = camera.getPosition();
-        PoseStack poseStack = context.matrixStack();
-        MultiBufferSource bufferSource = context.consumers();
+        Camera camera = client.gameRenderer.getMainCamera();
+        Vec3 camPos = camera.position();
+        Quaternionf camRot = new Quaternionf(camera.rotation()).conjugate();
+
+        int screenWidth = graphics.guiWidth();
+        int screenHeight = graphics.guiHeight();
+        double fov = client.options.fov().get();
+        float aspect = (float) screenWidth / (float) screenHeight;
+
+        Matrix4f projMatrix = new Matrix4f().perspective((float) Math.toRadians(fov), aspect, 0.05f, 1000.0f);
+        Matrix4f viewMatrix = new Matrix4f().rotation(camRot);
+
         Font font = client.font;
-
-        if (poseStack == null || bufferSource == null) return;
-
         BlockPos playerPos = player.blockPosition();
         int radius = 10;
 
@@ -51,45 +60,36 @@ public class RedstoneNumbersClient implements ClientModInitializer {
 
             BlockState state = level.getBlockState(pos);
             if (state.is(Blocks.REDSTONE_WIRE)) {
-                int power = state.getValue(RedStoneWireBlock.POWER);
-                renderTextAt(poseStack, bufferSource, font, camera, camPos, pos, power);
+                int power = state.getValue(BlockStateProperties.POWER);
+
+                float relX = (float) (pos.getX() + 0.5 - camPos.x);
+                float relY = (float) (pos.getY() + 0.25 - camPos.y);
+                float relZ = (float) (pos.getZ() + 0.5 - camPos.z);
+
+                Vector4f clip = new Vector4f(relX, relY, relZ, 1.0f);
+                clip.mul(viewMatrix);
+                clip.mul(projMatrix);
+
+                if (clip.w <= 0.05f) {
+                    continue;
+                }
+
+                float ndcX = clip.x / clip.w;
+                float ndcY = clip.y / clip.w;
+
+                if (ndcX < -1.1f || ndcX > 1.1f || ndcY < -1.1f || ndcY > 1.1f) {
+                    continue;
+                }
+
+                int screenX = (int) ((ndcX + 1.0f) * 0.5f * screenWidth);
+                int screenY = (int) ((1.0f - ndcY) * 0.5f * screenHeight);
+
+                String text = String.valueOf(power);
+                int textWidth = font.width(text);
+                int color = (power == 0) ? 0xFF888888 : (0xFFFF0000 | ((15 - power) * 10 << 8));
+
+                graphics.text(font, text, screenX - textWidth / 2, screenY - 4, color, true);
             }
         }
     }
-
-    private void renderTextAt(PoseStack poseStack, MultiBufferSource bufferSource, Font font,
-                              Camera camera, Vec3 camPos, BlockPos pos, int power) {
-        poseStack.pushPose();
-
-        double x = pos.getX() + 0.5 - camPos.x;
-        double y = pos.getY() + 0.35 - camPos.y;
-        double z = pos.getZ() + 0.5 - camPos.z;
-
-        poseStack.translate(x, y, z);
-        poseStack.mulPose(camera.rotation());
-        poseStack.scale(-0.025f, -0.025f, 0.025f);
-
-        Matrix4f matrix = poseStack.last().pose();
-        Component text = Component.literal(String.valueOf(power));
-        float textWidth = font.width(text) / 2.0f;
-
-        int color = (power == 0) ? 0x888888 : (0xFF0000 | ((15 - power) * 10 << 8));
-
-        font.drawInBatch(
-                text,
-                -textWidth,
-                0,
-                color,
-                false,
-                matrix,
-                bufferSource,
-                Font.DisplayMode.SEE_THROUGH,
-                0x80000000,
-                15728880
-        );
-
-        poseStack.popPose();
-    }
 }
-
-
