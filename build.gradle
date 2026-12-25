@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.17.1'
+    id 'net.fabricmc.fabric-loom' version '1.20-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -13,15 +13,15 @@ base {
 repositories {
     maven {
         name = 'Fabric'
-        url = 'https://maven.fabricmc.net/'
+        url = 'https://fabricmc.net'
     }
     mavenCentral()
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:26.3"
-    modImplementation "net.fabricmc:fabric-loader:0.19.5"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:0.155.0+26.3"
+    modImplementation "net.fabricmc:fabric-loader:0.20.1"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:0.170.0+26.3"
 }
 
 processResources {
