@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "redstonenumbers",
+  "version": "${version}",
+  "name": "Redstone Numbers",
+  "description": "Показывает силу сигнала редстоуна цифрами при нажатии Shift",
+  "authors": ["User"],
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.mod.redstonenumbers.RedstoneNumbersClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~26.3",
+    "fabric-api": "*"
+  }
+}
